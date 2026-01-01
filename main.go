@@ -9,6 +9,7 @@ import (
 
 var cli struct {
 	Login  commands.LoginCmd  `cmd:"" help:"Authenticate with XeoDocs."`
+	Clone  commands.CloneCmd  `cmd:"" help:"Clone a XeoDocs project."`
 	Sync   commands.SyncCmd   `cmd:"" help:"Synchronize local environment with upstream."`
 	Status commands.StatusCmd `cmd:"" help:"Show translation status."`
 	List   commands.ListCmd   `cmd:"" help:"List files requiring attention."`

@@ -93,6 +93,45 @@ func (c *Client) GetStatus(projectID, languageID string) (*ProjectStatusResponse
 	return &resp, nil
 }
 
+type Project struct {
+	ID            string `json:"id"`
+	Name          string `json:"name"`
+	Slug          string `json:"slug"`
+	SourceRepoURL string `json:"sourceRepoUrl"`
+	IsActive      bool   `json:"isActive"`
+}
+
+type ProjectsResponse struct {
+	Data []Project `json:"data"`
+}
+
+func (c *Client) GetProjects() ([]Project, error) {
+	var resp ProjectsResponse
+	if err := c.request("GET", "/v1/projects", nil, &resp); err != nil {
+		return nil, err
+	}
+	return resp.Data, nil
+}
+
+type Language struct {
+	ID   string `json:"id"`
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
+type LanguagesResponse struct {
+	Data []Language `json:"data"`
+}
+
+func (c *Client) GetProjectLanguages(projectID string) ([]Language, error) {
+	path := fmt.Sprintf("/v1/projects/%s/languages", projectID)
+	var resp LanguagesResponse
+	if err := c.request("GET", path, nil, &resp); err != nil {
+		return nil, err
+	}
+	return resp.Data, nil
+}
+
 type File struct {
 	ID        string `json:"id"`
 	Path      string `json:"path"`
@@ -170,4 +209,22 @@ func (c *Client) SubmitFiles(projectID, languageID string, fileIDs []string) (*S
 		return nil, err
 	}
 	return &resp, nil
+}
+
+type User struct {
+	ID    string `json:"id"`
+	Email string `json:"email"`
+	Name  string `json:"name"`
+}
+
+type UserResponse struct {
+	Data User `json:"data"`
+}
+
+func (c *Client) GetUser() (*User, error) {
+	var resp UserResponse
+	if err := c.request("GET", "/v1/users/me", nil, &resp); err != nil {
+		return nil, err
+	}
+	return &resp.Data, nil
 }

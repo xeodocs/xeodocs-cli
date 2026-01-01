@@ -17,19 +17,18 @@ go build -o xeodocs
 
 ## Configuration
 
-The CLI uses a `.env` file for configuration. Copy the example file and fill in your details:
+The CLI uses a `.env` file for configuration (optional in production). Copy the example file:
 
 ```bash
 cp .env.example .env
 ```
 
-Edit `.env` and set the following variables:
-- `ENVIRONMENT`: `development` or `production`
-- `API_URL`: The URL of the XeoDocs API (e.g., `https://api.xeodocs.com`)
-- `PROJECT_ID`: The UUID of the project you are working on
-- `LANGUAGE_ID`: The UUID of the language you are translating
+Edit `.env` and set the following variable:
+- `ENVIRONMENT`: `development` (default is `production` if not set)
 
-> **Note:** The `API_KEY` is configured automatically via `xeodocs login` and stored in `~/.xeodocs-cli/config.yaml`. You do not need to add it to `.env`.
+> **Note:** The `API_URL` is configured automatically based on the environment.
+> **Note:** The `API_KEY` is configured automatically via `xeodocs login` and stored in `~/.xeodocs-cli/config.yaml`.
+> **Note:** The Project and Language context is automatically detected from the git repository and branch name.
 
 ## Usage
 
@@ -39,6 +38,13 @@ Authenticate with the XeoDocs API using your API Key:
 ./xeodocs login
 # You will be prompted to enter your API Key securely.
 ```
+
+### Clone
+Clone a project repository:
+```bash
+./xeodocs clone
+```
+This command will clone the project repository into a directory named after the project slug.
 
 ### Sync
 Synchronize your local environment with the upstream repository:

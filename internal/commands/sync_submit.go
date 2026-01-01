@@ -83,8 +83,10 @@ func (c *SubmitCmd) Run(ctx *Context) error {
 	if ctx.Config.APIKey == "" {
 		return fmt.Errorf("API key not found. Please login first")
 	}
-	if ctx.Config.ProjectID == "" || ctx.Config.LanguageID == "" {
-		return fmt.Errorf("PROJECT_ID and LANGUAGE_ID must be set in .env")
+
+	projectID, languageID, err := ResolveContext(ctx)
+	if err != nil {
+		return err
 	}
 
 	// 1. Validate pending files (optional: check .xeodocs/translated)
@@ -137,7 +139,7 @@ func (c *SubmitCmd) Run(ctx *Context) error {
 	fmt.Println("Notifying XeoDocs platform...")
 
 	// Fetch all files to map path -> ID
-	files, err := ctx.API.ListFiles(ctx.Config.ProjectID, ctx.Config.LanguageID)
+	files, err := ctx.API.ListFiles(projectID, languageID)
 	if err != nil {
 		return fmt.Errorf("failed to list files for mapping: %w", err)
 	}
@@ -184,7 +186,7 @@ func (c *SubmitCmd) Run(ctx *Context) error {
 	}
 
 	if len(fileIDsToSubmit) > 0 {
-		resp, err := ctx.API.SubmitFiles(ctx.Config.ProjectID, ctx.Config.LanguageID, fileIDsToSubmit)
+		resp, err := ctx.API.SubmitFiles(projectID, languageID, fileIDsToSubmit)
 		if err != nil {
 			return fmt.Errorf("failed to submit to API: %w", err)
 		}

@@ -2,13 +2,11 @@ package config
 
 import (
 	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/knadh/koanf/parsers/dotenv"
-	"github.com/knadh/koanf/parsers/yaml"
 	"github.com/knadh/koanf/providers/env"
 	"github.com/knadh/koanf/providers/file"
 	"github.com/knadh/koanf/v2"
@@ -16,11 +14,10 @@ import (
 )
 
 type Config struct {
-	Environment string `koanf:"environment"`
-	APIURL      string `koanf:"api_url"`
-	APIKey      string `koanf:"api_key"`
-	ProjectID   string `koanf:"project_id"`
-	LanguageID  string `koanf:"language_id"`
+	Environment string
+	APIURL      string
+	APIKey      string
+	Projects    []ProjectConfig
 }
 
 // LocalConfig represents the structure of ~/.xeodocs-cli/config.yaml
@@ -59,46 +56,70 @@ func GetConfigPath() (string, error) {
 }
 
 func Load() *Config {
-	// Load from .env file
+	// 1. Load from .env file (optional, mainly for ENVIRONMENT)
 	if err := k.Load(file.Provider(".env"), dotenv.Parser()); err != nil {
-		if !os.IsNotExist(err) {
-			// log.Printf("Error loading .env file: %v", err)
-		}
+		// Ignore error if .env doesn't exist
 	}
 
-	// Normalize keys from .env to lowercase immediately
-	for _, key := range k.Keys() {
-		k.Set(strings.ToLower(key), k.Get(key))
-	}
-
-	// Load from ~/.xeodocs-cli/config.yaml
-	configPath, err := GetConfigPath()
-	if err == nil {
-		if err := k.Load(file.Provider(configPath), yaml.Parser()); err != nil {
-			if !os.IsNotExist(err) {
-				// log.Printf("Error loading config file: %v", err)
-			}
-		}
-	}
-
-	// Load from environment variables
+	// 2. Load from environment variables
 	k.Load(env.Provider("", ".", func(s string) string {
 		return strings.ToLower(s)
 	}), nil)
 
-	var cfg Config
-	if err := k.Unmarshal("", &cfg); err != nil {
-		log.Fatalf("Error unmarshalling config: %v", err)
+	// 3. Load from ~/.xeodocs-cli/config.yaml for APIKey and Projects
+	var localCfg LocalConfig
+	configPath, err := GetConfigPath()
+	if err == nil {
+		if data, err := os.ReadFile(configPath); err == nil {
+			goyaml.Unmarshal(data, &localCfg)
+		}
 	}
 
-	if cfg.APIURL == "" {
-		cfg.APIURL = "https://api.xeodocs.com" // Default to production
+	environment := k.String("environment")
+	if environment == "" {
+		environment = k.String("ENVIRONMENT")
 	}
-	if cfg.Environment == "" {
-		cfg.Environment = "production"
+	if environment == "" {
+		environment = "production"
 	}
 
-	return &cfg
+	// Hardcoded API URL based on environment
+	var apiURL string
+	switch environment {
+	case "development":
+		apiURL = "http://dev-api.xeodocs.localhost:12110"
+	case "staging":
+		apiURL = "https://staging-api.xeodocs.com"
+	case "production":
+		apiURL = "https://api.xeodocs.com"
+	default:
+		apiURL = "https://api.xeodocs.com"
+	}
+
+	// Override API Key if present in local config
+	apiKey := k.String("api_key")
+	if apiKey == "" {
+		apiKey = k.String("API_KEY")
+	}
+	if apiKey == "" {
+		apiKey = localCfg.APIKey
+	}
+
+	return &Config{
+		Environment: environment,
+		APIURL:      apiURL,
+		APIKey:      apiKey,
+		Projects:    localCfg.Projects,
+	}
+}
+
+func (c *Config) GetProjectConfig(slug string) *ProjectConfig {
+	for i := range c.Projects {
+		if c.Projects[i].Slug == slug {
+			return &c.Projects[i]
+		}
+	}
+	return nil
 }
 
 func (c *Config) SaveAPIKey(key string) error {
@@ -137,6 +158,67 @@ func (c *Config) SaveAPIKey(key string) error {
 
 	// Update current config instance as well
 	c.APIKey = key
+
+	return nil
+}
+
+func (c *Config) AddProject(projectID, projectSlug, languageID, languageCode string) error {
+	configPath, err := GetConfigPath()
+	if err != nil {
+		return err
+	}
+
+	// Read existing config
+	var localCfg LocalConfig
+	if data, err := os.ReadFile(configPath); err == nil {
+		goyaml.Unmarshal(data, &localCfg)
+	}
+
+	// Find or create project
+	var project *ProjectConfig
+	for i := range localCfg.Projects {
+		if localCfg.Projects[i].ID == projectID {
+			project = &localCfg.Projects[i]
+			break
+		}
+	}
+
+	if project == nil {
+		localCfg.Projects = append(localCfg.Projects, ProjectConfig{
+			ID:   projectID,
+			Slug: projectSlug,
+		})
+		project = &localCfg.Projects[len(localCfg.Projects)-1]
+	}
+
+	// Check if language exists
+	langExists := false
+	for _, l := range project.Languages {
+		if l.ID == languageID {
+			langExists = true
+			break
+		}
+	}
+
+	if !langExists {
+		project.Languages = append(project.Languages, LanguageConfig{
+			ID:   languageID,
+			Code: languageCode,
+		})
+	}
+
+	// Save back
+	data, err := goyaml.Marshal(&localCfg)
+	if err != nil {
+		return fmt.Errorf("failed to marshal config: %w", err)
+	}
+
+	if err := os.WriteFile(configPath, data, 0644); err != nil {
+		return fmt.Errorf("failed to write config file: %w", err)
+	}
+
+	// Update runtime config
+	c.Projects = localCfg.Projects
 
 	return nil
 }

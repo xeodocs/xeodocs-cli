@@ -14,12 +14,14 @@ func (c *NextCmd) Run(ctx *Context) error {
 	if ctx.Config.APIKey == "" {
 		return fmt.Errorf("API key not found. Please login first")
 	}
-	if ctx.Config.ProjectID == "" || ctx.Config.LanguageID == "" {
-		return fmt.Errorf("PROJECT_ID and LANGUAGE_ID must be set in .env")
+
+	projectID, languageID, err := ResolveContext(ctx)
+	if err != nil {
+		return err
 	}
 
 	fmt.Println("Fetching next file...")
-	resp, err := ctx.API.GetNextFile(ctx.Config.ProjectID, ctx.Config.LanguageID)
+	resp, err := ctx.API.GetNextFile(projectID, languageID)
 	if err != nil {
 		return fmt.Errorf("failed to get next file: %w", err)
 	}

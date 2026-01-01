@@ -12,11 +12,13 @@ func (c *StatusCmd) Run(ctx *Context) error {
 	if ctx.Config.APIKey == "" {
 		return fmt.Errorf("API key not found. Please login first")
 	}
-	if ctx.Config.ProjectID == "" || ctx.Config.LanguageID == "" {
-		return fmt.Errorf("PROJECT_ID and LANGUAGE_ID must be set in .env")
+
+	projectID, languageID, err := ResolveContext(ctx)
+	if err != nil {
+		return err
 	}
 
-	status, err := ctx.API.GetStatus(ctx.Config.ProjectID, ctx.Config.LanguageID)
+	status, err := ctx.API.GetStatus(projectID, languageID)
 	if err != nil {
 		return fmt.Errorf("failed to get status: %w", err)
 	}
@@ -65,11 +67,13 @@ func (c *ListCmd) Run(ctx *Context) error {
 	if ctx.Config.APIKey == "" {
 		return fmt.Errorf("API key not found. Please login first")
 	}
-	if ctx.Config.ProjectID == "" || ctx.Config.LanguageID == "" {
-		return fmt.Errorf("PROJECT_ID and LANGUAGE_ID must be set in .env")
+
+	projectID, languageID, err := ResolveContext(ctx)
+	if err != nil {
+		return err
 	}
 
-	files, err := ctx.API.ListFiles(ctx.Config.ProjectID, ctx.Config.LanguageID)
+	files, err := ctx.API.ListFiles(projectID, languageID)
 	if err != nil {
 		return fmt.Errorf("failed to list files: %w", err)
 	}
